@@ -2,6 +2,7 @@ import argparse
 import time
 from pathlib import Path
 import sys
+sys.path.append('.')
 
 import cv2
 import torch
