@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BoT-SORT 算法原理深度解析</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.0/theme/moon.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+:root {
+  --accent: #4fc3f7;
+  --accent2: #81c784;
+  --accent3: #ffcc80;
+  --accent4: #ef5350;
+  --dark: #1a1a2e;
+  --card: #16213e;
+  --text: #e0e0e0;
+  --muted: #90a4ae;
+}
+.reveal { font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+.reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 700; }
+.reveal h2 { font-size: 1.6em; color: var(--accent); }
+.reveal h3 { font-size: 1.2em; color: var(--accent2); }
+.reveal p, .reveal li { font-size: 0.85em; line-height: 1.7; color: var(--text); }
+.reveal code { background: #1e2a3a; padding: 2px 8px; border-radius: 4px; font-size: 0.9em; color: var(--accent3); }
+.reveal pre { font-size: 0.55em; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+.reveal pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
+.reveal table { font-size: 0.7em; margin: auto; border-collapse: collapse; }
+.reveal th { background: var(--card); color: var(--accent); padding: 10px 16px; border: 1px solid #334; }
+.reveal td { padding: 8px 16px; border: 1px solid #334; color: var(--text); }
+.reveal .slides section { padding: 20px; }
+
+/* Cards */
+.card-grid { display: grid; gap: 16px; margin-top: 20px; }
+.card-grid.cols2 { grid-template-columns: 1fr 1fr; }
+.card-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+.card-grid.cols4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.card { background: var(--card); border-radius: 12px; padding: 20px; text-align: left; border-left: 4px solid var(--accent); }
+.card.green { border-left-color: var(--accent2); }
+.card.orange { border-left-color: var(--accent3); }
+.card.red { border-left-color: var(--accent4); }
+.card h4 { color: var(--accent); margin: 0 0 8px; font-size: 0.95em; }
+.card.green h4 { color: var(--accent2); }
+.card.orange h4 { color: var(--accent3); }
+.card.red h4 { color: var(--accent4); }
+.card p { margin: 0; font-size: 0.75em; }
+
+/* Pipeline flow */
+.pipeline { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; margin: 20px 0; }
+.pipe-box { background: var(--card); border: 1px solid #334; border-radius: 8px; padding: 10px 14px; font-size: 0.7em; text-align: center; min-width: 100px; }
+.pipe-box.highlight { border-color: var(--accent); background: #1a2a40; }
+.pipe-arrow { color: var(--accent); font-size: 1.2em; }
+
+/* State machine */
+.state-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.state-node { background: var(--card); border-radius: 10px; padding: 16px; text-align: center; }
+.state-node h4 { font-size: 0.85em; margin: 0 0 4px; }
+.state-node p { font-size: 0.7em; margin: 0; color: var(--muted); }
+
+/* Metrics */
+.metric-row { display: flex; gap: 16px; justify-content: center; margin: 16px 0; }
+.metric { background: var(--card); border-radius: 12px; padding: 16px 24px; text-align: center; min-width: 100px; }
+.metric .value { font-size: 2em; font-weight: 700; color: var(--accent); }
+.metric .label { font-size: 0.7em; color: var(--muted); margin-top: 4px; }
+
+/* Comparison */
+.vs-table-wrap { overflow-x: auto; }
+.vs-table { width: 100%; border-collapse: collapse; font-size: 0.65em; }
+.vs-table th, .vs-table td { padding: 6px 10px; border: 1px solid #334; text-align: center; }
+.vs-table .win { background: rgba(76,175,80,0.15); color: #81c784; font-weight: 700; }
+
+/* Tags */
+.tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75em; margin: 2px; }
+.tag.blue { background: rgba(79,195,247,0.2); color: var(--accent); }
+.tag.green { background: rgba(129,199,132,0.2); color: var(--accent2); }
+.tag.orange { background: rgba(255,204,128,0.2); color: var(--accent3); }
+
+/* Math display fix */
+.reveal .katex { font-size: 1em; }
+
+/* Slide title underline */
+.slide-title { border-bottom: 3px solid var(--accent); padding-bottom: 8px; margin-bottom: 20px; display: inline-block; }
+
+/* Formula highlight */
+.formula-box { background: #0d1b2a; border: 1px solid #334; border-radius: 10px; padding: 16px; margin: 12px 0; text-align: center; overflow-x: auto; }
+.formula-box .eq { font-size: 1.1em; color: var(--accent3); font-family: 'Courier New', monospace; }
+
+/* Step list */
+.step-list { counter-reset: step; list-style: none; padding: 0; }
+.step-list li { counter-increment: step; padding: 8px 0 8px 44px; position: relative; font-size: 0.8em; text-align: left; }
+.step-list li::before { content: counter(step); position: absolute; left: 0; top: 6px; width: 28px; height: 28px; background: var(--accent); color: #000; border-radius: 50%; text-align: center; line-height: 28px; font-weight: 700; font-size: 0.8em; }
+
+/* Horizontal rule */
+.reveal hr { border: none; border-top: 1px solid #334; margin: 16px 0; }
+
+/* Small note */
+.note { font-size: 0.65em; color: var(--muted); font-style: italic; }
+
+/* Two column layout */
+.col2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.col3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; align-items: start; }
+
+@media (max-width: 768px) {
+  .reveal h1 { font-size: 1.5em; }
+  .reveal h2 { font-size: 1.2em; }
+  .card-grid.cols2, .card-grid.cols3, .card-grid.cols4 { grid-template-columns: 1fr; }
+  .col2, .col3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- ====== TITLE ====== -->
+<section>
+  <h1>BoT-SORT</h1>
+  <h3 style="color:#90a4ae;">Robust Associations Multi-Pedestrian Tracking</h3>
+  <div class="metric-row" style="margin-top:40px;">
+    <div class="metric"><div class="value">80.5</div><div class="label">MOTA</div></div>
+    <div class="metric"><div class="value">80.2</div><div class="label">IDF1</div></div>
+    <div class="metric"><div class="value">65.0</div><div class="label">HOTA</div></div>
+  </div>
+  <p style="margin-top:30px; color:var(--muted);">Nir Aharon · Roy Orfaig · Ben-Zion Bobrovsky</p>
+  <p style="color:var(--muted);">arXiv: 2206.14651</p>
+</section>
+
+<!-- ====== OUTLINE ====== -->
+<section>
+  <h2>目录</h2>
+  <div class="col2">
+    <div>
+      <ol style="font-size:0.8em;text-align:left;">
+        <li>项目背景与性能</li>
+        <li>总体架构与管线</li>
+        <li>8维卡尔曼滤波器</li>
+        <li>相机运动补偿 (GMC)</li>
+      </ol>
+    </div>
+    <div>
+      <ol style="font-size:0.8em;text-align:left;" start="5">
+        <li>数据关联策略</li>
+        <li>ReID 外观模块</li>
+        <li>多类别扩展</li>
+        <li>性能对比与总结</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ====== BACKGROUND ====== -->
+<section>
+  <section>
+    <h2>1. 项目背景</h2>
+    <div class="col2">
+      <div>
+        <p style="text-align:left;"><strong>多目标跟踪 (MOT)</strong> 的目标：</p>
+        <ul style="text-align:left;">
+          <li>检测场景中所有目标</li>
+          <li>为每个目标分配唯一 ID</li>
+          <li>跨帧保持身份一致性</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>BoT-SORT 核心主张</h4>
+        <p>融合运动信息 + 外观信息 + 相机运动补偿 + 更精确的卡尔曼滤波状态向量，构建鲁棒的跟踪器</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>MOT17 / MOT20 性能</h2>
+    <table>
+      <tr><th>数据集</th><th>版本</th><th>MOTA</th><th>IDF1</th><th>HOTA</th></tr>
+      <tr><td rowspan="2">MOT17</td><td>BoT-SORT</td><td class="win">80.6</td><td class="win">79.5</td><td class="win">64.6</td></tr>
+      <tr><td>+ReID</td><td>80.5</td><td>80.2</td><td>65.0</td></tr>
+      <tr><td rowspan="2">MOT20</td><td>BoT-SORT</td><td class="win">77.7</td><td class="win">76.3</td><td class="win">62.6</td></tr>
+      <tr><td>+ReID</td><td>77.8</td><td>77.5</td><td>63.3</td></tr>
+    </table>
+    <div class="card-grid cols2" style="margin-top:16px;">
+      <div class="card green"><h4>MOTA</h4><p>检测精度 + ID Switch 综合</p></div>
+      <div class="card"><h4>IDF1</h4><p>身份保持能力（ID F1 Score）</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>代码仓库结构</h2>
+    <table style="font-size:0.65em;">
+      <tr><th>目录</th><th>用途</th></tr>
+      <tr><td><code>tracker/</code></td><td>核心跟踪：KF + GMC + 匹配 + 轨迹管理</td></tr>
+      <tr><td><code>fast_reid/</code></td><td>ReID 模块：FastReID SBS-S50</td></tr>
+      <tr><td><code>yolox/</code></td><td>检测器：YOLOX 训练和推理</td></tr>
+      <tr><td><code>yolov7/</code></td><td>检测器：YOLOv7 备用方案</td></tr>
+      <tr><td><code>tools/</code></td><td>入口脚本：track.py, demo.py, mc_demo.py</td></tr>
+    </table>
+  </section>
+</section>
+
+<!-- ====== ARCHITECTURE ====== -->
+<section>
+  <section>
+    <h2>2. 总体架构</h2>
+    <p class="slide-title">端到端处理管线</p>
+    <div class="pipeline">
+      <div class="pipe-box">输入视频帧</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box highlight">YOLOX<br/>检测器</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box">检测过滤<br/>高低分分离</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box highlight">GMC<br/>相机补偿</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box highlight">KF预测<br/>+补偿</div>
+    </div>
+    <div class="pipeline">
+      <div class="pipe-box highlight">第一阶段<br/>关联 (IoU+ReID)</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box">第二阶段<br/>关联 (IoU)</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box">未确认<br/>轨迹处理</div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box highlight">输出<br/>轨迹</div>
+    </div>
+  </section>
+  <section>
+    <h2>轨迹状态机</h2>
+    <div class="state-grid">
+      <div class="state-node"><h4 style="color:#90a4ae;">New</h4><p>新检测框<br/>等待确认</p></div>
+      <div class="state-node" style="border:2px solid var(--accent2);"><h4 style="color:var(--accent2);">Tracked</h4><p>已激活<br/>每帧匹配更新</p></div>
+      <div class="state-node" style="border:2px solid var(--accent3);"><h4 style="color:var(--accent3);">Lost</h4><p>暂时丢失<br/>可被找回</p></div>
+    </div>
+    <div style="margin-top:12px; font-size:0.7em;">
+      <span class="tag green">activate() → Tracked</span>
+      <span class="tag orange">mark_lost() → Lost</span>
+      <span class="tag blue">re_activate() → Tracked</span>
+      <span class="tag red">超时 → Removed</span>
+    </div>
+  </section>
+</section>
+
+<!-- ====== KALMAN FILTER ====== -->
+<section>
+  <section>
+    <h2>3. 8维卡尔曼滤波器</h2>
+    <div class="card-grid cols2">
+      <div class="card red"><h4>传统 SORT (7维)</h4>
+        <p>x = [cx, cy, <strong>s</strong>, <strong>r</strong>, vcx, vcy, <strong>vs</strong>]</p>
+        <p style="color:var(--accent4);margin-top:8px;">⚠ 假设 r = w/h 恒定<br/>⚠ 面积和纵横比有非线性关系</p>
+      </div>
+      <div class="card green"><h4>BoT-SORT (8维) ✅</h4>
+        <p>x = [cx, cy, <strong>w</strong>, <strong>h</strong>, vx, vy, <strong>vw</strong>, <strong>vh</strong>]</p>
+        <p style="color:var(--accent2);margin-top:8px;">✓ w, h 独立变化<br/>✓ 直接线性观测</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>8维状态的数学优势</h2>
+    <div class="formula-box">
+      <div class="eq">x = [cx, cy, w, h, v<sub>x</sub>, v<sub>y</sub>, v<sub>w</sub>, v<sub>h</sub>]<sup>T</sup></div>
+    </div>
+    <div class="col2" style="font-size:0.75em;text-align:left;">
+      <div>
+        <p><strong>运动模型 (常速度):</strong></p>
+        <ul>
+          <li>cx<sub>k</sub> = cx<sub>k-1</sub> + v<sub>x</sub> · Δt</li>
+          <li>每个分量独立的速度通道</li>
+          <li>全秩可观测系统</li>
+        </ul>
+      </div>
+      <div>
+        <p><strong>观测模型 (线性):</strong></p>
+        <ul>
+          <li>z = [cx, cy, w, h]<sup>T</sup> 直接读取</li>
+          <li>H = [I₄ 0₄] 纯线性投影</li>
+          <li>无需反解面积和纵横比</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Kalman Filter 递推</h2>
+    <div class="col2">
+      <div>
+        <div class="card">
+          <h4>预测步 Predict</h4>
+          <div class="formula-box" style="font-size:0.9em;">
+            <div class="eq">x<sub>pred</sub> = F·x<sub>prev</sub></div>
+            <div class="eq">P<sub>pred</sub> = F·P<sub>prev</sub>·F<sup>T</sup> + Q</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card green">
+          <h4>更新步 Update</h4>
+          <div class="formula-box" style="font-size:0.7em;">
+            <div class="eq">y = z − H·x<sub>pred</sub></div>
+            <div class="eq">S = H·P<sub>pred</sub>·H<sup>T</sup> + R</div>
+            <div class="eq">K = P<sub>pred</sub>·H<sup>T</sup>·S<sup>−1</sup></div>
+            <div class="eq">x = x<sub>pred</sub> + K·y</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note">尺度自适应噪声：σ<sub>pos</sub> = w/20，σ<sub>vel</sub> = w/160</p>
+  </section>
+</section>
+
+<!-- ====== GMC ====== -->
+<section>
+  <section>
+    <h2>4. 相机运动补偿 (GMC)</h2>
+    <div class="card">
+      <h4>核心问题</h4>
+      <p style="font-size:0.8em;">图像运动 = <strong style="color:var(--accent4);">相机运动</strong> + <strong style="color:var(--accent2);">目标运动</strong></p>
+      <p>GMC 消除相机运动的干扰，让 Kalman 预测更准确</p>
+    </div>
+    <div class="formula-box" style="font-size:0.85em;">
+      <div class="eq">p<sub>t</sub> = p<sub>t-1</sub> + <span style="color:var(--accent4);">u<sub>camera</sub></span> + <span style="color:var(--accent2);">u<sub>object</sub></span></div>
+    </div>
+  </section>
+  <section>
+    <h2>五种 GMC 方法对比</h2>
+    <table>
+      <tr><th>方法</th><th>算法</th><th>速度</th><th>精度</th><th>特点</th></tr>
+      <tr><td><code>sparseOptFlow</code></td><td>稀疏光流+RANSAC</td><td>★★★★</td><td>★★★★</td><td>推荐，纯Python</td></tr>
+      <tr><td><code>file</code></td><td>预计算 VideoStab</td><td>★★★★★</td><td>★★★★★</td><td>需C++预处理</td></tr>
+      <tr><td><code>orb</code></td><td>ORB特征匹配</td><td>★★★</td><td>★★★</td><td>光照不变</td></tr>
+      <tr><td><code>sift</code></td><td>SIFT特征匹配</td><td>★★</td><td>★★★★</td><td>高精度但慢</td></tr>
+      <tr><td><code>ecc</code></td><td>增强相关系数</td><td>★</td><td>★★★★</td><td>像素级配准</td></tr>
+    </table>
+  </section>
+  <section>
+    <h2>稀疏光流法原理</h2>
+    <ol class="step-list">
+      <li>Shi-Tomasi 角点检测 → 1000个特征点</li>
+      <li>金字塔 LK 光流跟踪 (calcOpticalFlowPyrLK)</li>
+      <li>筛选有效匹配点对 (status 过滤)</li>
+      <li>RANSAC 鲁棒估计仿射矩阵 H(2×3)</li>
+      <li>H 应用到所有轨迹的卡尔曼状态</li>
+    </ol>
+    <div class="formula-box" style="font-size:0.8em;margin-top:12px;">
+      <div class="eq">H = [R | t] &nbsp; R∈ℝ²ˣ² (旋转缩放) &nbsp; t∈ℝ² (平移)</div>
+    </div>
+  </section>
+  <section>
+    <h2>遮挡感知的特征选择</h2>
+    <pre><code class="language-python"># 排除前景检测框区域的特征点
+mask = np.ones_like(frame) * 255
+for det in detections:
+    x1, y1, x2, y2 = det[:4].astype(int)
+    mask[y1:y3, x1:x2] = 0  # 置零目标区域
+
+keypoints = detector.detect(frame, mask)  # 仅背景特征
+# → 估计的 H ≈ 纯相机运动，不含目标运动</code></pre>
+  </section>
+</section>
+
+<!-- ====== DATA ASSOCIATION ====== -->
+<section>
+  <section>
+    <h2>5. 数据关联策略</h2>
+    <p class="slide-title">两阶段关联 — ByteTrack 进化</p>
+    <div class="card-grid cols2">
+      <div class="card">
+        <h4>第一阶段：高分框</h4>
+        <p>score > 0.6</p>
+        <p>代价：<strong>min(IoU, ReID)</strong></p>
+        <p>匹配阈值：0.8</p>
+      </div>
+      <div class="card orange">
+        <h4>第二阶段：低分框</h4>
+        <p>0.1 &lt; score &lt; 0.6</p>
+        <p>代价：<strong>仅 IoU</strong></p>
+        <p>匹配阈值：0.5</p>
+      </div>
+    </div>
+    <p class="note">低分框只关联，不创建新轨迹 → 防止虚警扩散</p>
+  </section>
+  <section>
+    <h2>代价矩阵构建 — 四层融合</h2>
+    <div class="card-grid cols2">
+      <div class="card"><h4>Layer 1: IoU 距离</h4><p>d = 1 − IoU(track, det)</p></div>
+      <div class="card orange"><h4>Layer 2: 置信度加权</h4><p>d = 1 − IoU × score</p></div>
+      <div class="card green"><h4>Layer 3: 外观门控</h4><p>proximity_thresh & appearance_thresh</p></div>
+      <div class="card red"><h4>Layer 4: min() 融合</h4><p>d = min(d_iou, d_emb)</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>关键创新：min(IoU, ReID) 融合</h2>
+    <div class="col2">
+      <div>
+        <div class="card green"><h4>BoT-SORT 方式 ✅</h4>
+          <pre style="font-size:0.65em;"><code class="language-python">dist = np.minimum(iou_dist, emb_dist)
+# OR 逻辑：任一项匹配即匹配</code></pre>
+        </div>
+      </div>
+      <div>
+        <div class="card red"><h4>传统加权求和 ❌</h4>
+          <pre style="font-size:0.65em;"><code class="language-python">dist = w1*iou + w2*emb
+# AND 逻辑：差模态污染好模态</code></pre>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h4>适用场景分析</h4>
+      <p style="font-size:0.7em;"><strong>遮挡</strong>：IoU差→ReID补偿 | <strong>外观困惑</strong>：ReID差→IoU补偿 | <strong>正常</strong>：取更优者</p>
+    </div>
+  </section>
+</section>
+
+<!-- ====== ReID ====== -->
+<section>
+  <section>
+    <h2>6. ReID 重识别模块</h2>
+    <div class="col2">
+      <div>
+        <h3 style="font-size:1em;">SBS-S50 架构</h3>
+        <div class="pipeline" style="flex-direction:column;align-items:stretch;">
+          <div class="pipe-box">ResNet-50 Backbone</div>
+          <div class="pipe-arrow" style="text-align:center;">↓</div>
+          <div class="pipe-box">GeM Pooling (p=3)</div>
+          <div class="pipe-arrow" style="text-align:center;">↓</div>
+          <div class="pipe-box highlight">BNNeck</div>
+          <div class="pipe-arrow" style="text-align:center;">↓</div>
+          <div class="pipe-box green">L2 Norm → 2048-D</div>
+        </div>
+      </div>
+      <div style="font-size:0.75em;text-align:left;">
+        <p><strong>关键设计：</strong></p>
+        <ul>
+          <li><strong>GeM Pooling：</strong>介于平均和最大池化之间</li>
+          <li><strong>BNNeck：</strong>分离分类和度量学习分支</li>
+          <li><strong>Last Stride=1：</strong>保留更多空间信息</li>
+        </ul>
+        <p style="margin-top:12px;">所有特征落在单位超球面 S<sup>2047</sup> 上</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>特征平滑：EMA 指数滑动平均</h2>
+    <div class="formula-box">
+      <div class="eq">f<sub>t</sub><sup>smooth</sup> = α·f<sub>t-1</sub><sup>smooth</sup> + (1−α)·f<sub>t</sub><sup>raw</sup> , α=0.9</div>
+    </div>
+    <div class="col2" style="margin-top:16px;">
+      <div style="font-size:0.8em;text-align:left;">
+        <p><strong>权重衰减：</strong></p>
+        <table>
+          <tr><th>帧</th><th>权重</th></tr>
+          <tr><td>最新帧</td><td>0.1</td></tr>
+          <tr><td>10帧前</td><td>≈0.035</td></tr>
+          <tr><td>30帧前</td><td>≈0.004</td></tr>
+          <tr><td>50帧前</td><td>≈0.0005</td></tr>
+        </table>
+      </div>
+      <div class="card green">
+        <h4>为什么用 smooth_feat？</h4>
+        <p style="font-size:0.7em;">抑制遮挡时的特征抖动<br/>抑制光照突变的影响<br/>提供稳定的匹配基准</p>
+      </div>
+    </div>
+  </section>
+</section>
+
+<!-- ====== MULTI-CLASS ====== -->
+<section>
+  <h2>7. 多类别扩展 (MC-BoT-SORT)</h2>
+  <div class="card-grid cols2">
+    <div class="card">
+      <h4>类别投票机制</h4>
+      <pre style="font-size:0.55em;"><code class="language-python">def update_cls(self, cls, score):
+    # 累积 (cls_id, score) 直方图
+    # 选择累计分数最高的类别
+    hist[cls] += score
+    self.cls = argmax(hist)</code></pre>
+    </div>
+    <div class="card orange">
+      <h4>类别隔离</h4>
+      <ul style="font-size:0.7em;text-align:left;">
+        <li>不同类别不做 ReID 匹配</li>
+        <li>每个类别独立运行 BoT-SORT</li>
+        <li>共享同一个 GMC 变换矩阵</li>
+        <li>支持 COCO 80 类目标</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ====== VS COMPARISON ====== -->
+<section>
+  <section>
+    <h2>8. 与 SOTA 深度对比</h2>
+    <div class="vs-table-wrap">
+    <table class="vs-table">
+      <tr><th>特性</th><th>SORT</th><th>DeepSORT</th><th>ByteTrack</th><th style="color:var(--accent);">BoT-SORT</th></tr>
+      <tr><td>状态空间</td><td>7D (s,r)</td><td>7D (s,r)</td><td>8D (w,h)</td><td class="win">8D (w,h)</td></tr>
+      <tr><td>相机补偿</td><td>❌</td><td>❌</td><td>❌</td><td class="win">✅ 5种方法</td></tr>
+      <tr><td>外观特征</td><td>❌</td><td>小CNN</td><td>❌</td><td class="win">FastReID</td></tr>
+      <tr><td>关联策略</td><td>单阶段</td><td>单阶段</td><td>两阶段</td><td class="win">两阶段</td></tr>
+      <tr><td>代价融合</td><td>IoU</td><td>IoU+马氏</td><td>IoU</td><td class="win">min(IoU,ReID)</td></tr>
+      <tr><td>低分框利用</td><td>❌</td><td>❌</td><td>✅</td><td class="win">✅</td></tr>
+      <tr><td style="font-weight:700;">MOTA</td><td>59.8</td><td>61.4</td><td>80.3</td><td class="win">80.5</td></tr>
+      <tr><td style="font-weight:700;">IDF1</td><td>53.0</td><td>55.2</td><td>77.3</td><td class="win">80.2</td></tr>
+      <tr><td style="font-weight:700;">HOTA</td><td>-</td><td>-</td><td>63.1</td><td class="win">65.0</td></tr>
+    </table>
+    </div>
+  </section>
+  <section>
+    <h2>MOT17 排行榜 Top-5</h2>
+    <table>
+      <tr><th>排名</th><th>跟踪器</th><th>MOTA ↑</th><th>IDF1 ↑</th><th>HOTA ↑</th></tr>
+      <tr><td>1</td><td style="color:var(--accent);font-weight:700;">BoT-SORT-ReID</td><td class="win">80.5</td><td class="win">80.2</td><td class="win">65.0</td></tr>
+      <tr><td>2</td><td>StrongSORT</td><td>80.3</td><td>79.5</td><td>64.4</td></tr>
+      <tr><td>3</td><td>ByteTrack</td><td>80.3</td><td>77.3</td><td>63.1</td></tr>
+      <tr><td>4</td><td>OC-SORT</td><td>79.3</td><td>77.5</td><td>63.2</td></tr>
+      <tr><td>5</td><td>DeepSORT</td><td>61.4</td><td>55.2</td><td>-</td></tr>
+    </table>
+  </section>
+</section>
+
+<!-- ====== SUMMARY ====== -->
+<section>
+  <section>
+    <h2>9. 核心创新总结</h2>
+    <div class="card-grid cols3" style="margin-top:20px;">
+      <div class="card">
+        <h4>🎯 8维 KF</h4>
+        <p style="font-size:0.7em;">w, h 独立建模<br/>消除纵横比不变假设<br/>自适应噪声协方差</p>
+      </div>
+      <div class="card green">
+        <h4>📷 GMC</h4>
+        <p style="font-size:0.7em;">5种运动估计方法<br/>遮挡感知特征选择<br/>Kronecker 状态投影</p>
+      </div>
+      <div class="card orange">
+        <h4>🔗 代价融合</h4>
+        <p style="font-size:0.7em;">min(IoU, ReID)<br/>双重硬门控<br/>四层保护机制</p>
+      </div>
+    </div>
+    <div class="col2" style="margin-top:24px;">
+      <div class="card green"><h4>BoT-SORT 公式</h4><p style="font-size:0.7em;">ByteTrack基座 + 8维KF + GMC + FastReID + min融合</p></div>
+      <div class="card"><h4>关键指标</h4><p style="font-size:0.7em;">ID Switch 减少 ~35%<br/>MOTA 80.5 / IDF1 80.2<br/>纯跟踪延迟 ~5ms</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>Thank You</h2>
+    <div style="margin-top:40px;font-size:0.85em;">
+      <p>📄 Paper: <a href="https://arxiv.org/abs/2206.14651" style="color:var(--accent);">arxiv.org/abs/2206.14651</a></p>
+      <p>💻 Code: <a href="https://github.com/NirAharon/BoT-SORT" style="color:var(--accent);">github.com/NirAharon/BoT-SORT</a></p>
+      <p>📊 Leaderboard: <a href="https://motchallenge.net" style="color:var(--accent);">motchallenge.net</a></p>
+    </div>
+    <div style="margin-top:40px;">
+      <p style="font-size:0.7em;color:var(--muted);">Built on ByteTrack · FastReID · YOLOX · YOLOv7</p>
+    </div>
+  </section>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.0/reveal.min.js"></script>
+<script>
+Reveal.initialize({
+  hash: true,
+  slideNumber: 'c/t',
+  progress: true,
+  center: true,
+  transition: 'slide',
+  transitionSpeed: 'default',
+  width: 1200,
+  height: 700,
+  margin: 0.1,
+
+  // Plugins are auto-loaded in Reveal 4.x from CDN
+  // - highlight.js is auto-loaded when pre/code tags are present
+  plugins: []
+});
+</script>
+</body>
+</html>
