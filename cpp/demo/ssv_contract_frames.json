@@ -1,0 +1,82 @@
+{
+  "config": {
+    "track_high_thresh": 0.6,
+    "track_low_thresh": 0.1,
+    "new_track_thresh": 0.7,
+    "match_thresh": 0.8,
+    "track_thresh": 0.5,
+    "track_buffer": 2,
+    "frame_rate": 30,
+    "gmc_method": "none",
+    "gmc_downscale": 2,
+    "enable_score_fuse": true,
+    "enable_class_constraint": true
+  },
+  "frames": [
+    {
+      "source_id": "cam-01",
+      "pts": 0,
+      "detections": [
+        {
+          "x1": 10.0,
+          "y1": 10.0,
+          "x2": 20.0,
+          "y2": 30.0,
+          "score": 0.95,
+          "class_id": 1,
+          "class_name": "person"
+        }
+      ]
+    },
+    {
+      "source_id": "cam-01",
+      "pts": 33333,
+      "detections": [
+        {
+          "x1": 10.0,
+          "y1": 10.0,
+          "x2": 20.0,
+          "y2": 30.0,
+          "score": 0.30,
+          "class_id": 1,
+          "class_name": "person"
+        }
+      ]
+    },
+    {
+      "source_id": "cam-01",
+      "pts": 66666,
+      "detections": []
+    },
+    {
+      "source_id": "cam-01",
+      "pts": 99999,
+      "detections": [
+        {
+          "x1": 11.0,
+          "y1": 10.0,
+          "x2": 21.0,
+          "y2": 30.0,
+          "score": 0.95,
+          "class_id": 1,
+          "class_name": "person"
+        }
+      ]
+    },
+    {
+      "source_id": "cam-01",
+      "pts": 133332,
+      "detections": [
+        {
+          "x1": 11.0,
+          "y1": 10.0,
+          "x2": 21.0,
+          "y2": 30.0,
+          "score": 0.95,
+          "class_id": 2,
+          "class_name": "vehicle"
+        }
+      ]
+    }
+  ]
+}

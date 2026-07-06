@@ -1,0 +1,45 @@
+{
+  "config": {
+    "track_high_thresh": 0.6,
+    "track_low_thresh": 0.1,
+    "new_track_thresh": 0.7,
+    "match_thresh": 0.8,
+    "track_thresh": 0.5,
+    "track_buffer": 30,
+    "frame_rate": 30,
+    "gmc_method": "sparse-opt-flow",
+    "gmc_downscale": 1,
+    "enable_score_fuse": false,
+    "enable_class_constraint": true
+  },
+  "frames": [
+    {
+      "image": "gmc_frame_0.ppm",
+      "detections": [
+        {
+          "x1": 10.0,
+          "y1": 10.0,
+          "x2": 13.0,
+          "y2": 30.0,
+          "score": 0.95,
+          "class_id": 1,
+          "class_name": "person"
+        }
+      ]
+    },
+    {
+      "image": "gmc_frame_1.ppm",
+      "detections": [
+        {
+          "x1": 14.0,
+          "y1": 10.0,
+          "x2": 17.0,
+          "y2": 30.0,
+          "score": 0.95,
+          "class_id": 1,
+          "class_name": "person"
+        }
+      ]
+    }
+  ]
+}
